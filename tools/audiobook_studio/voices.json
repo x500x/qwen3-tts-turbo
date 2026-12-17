@@ -1,0 +1,107 @@
+{
+  "default_speaker": "narrator",
+  "speakers": {
+    "narrator": {
+      "description": "主讲旁白（沉稳磁性中青年男声，棚录近讲质感）",
+      "voice_ref": "T:\\audio-tts-bench\\refs\\ref_audiobook_narrator.wav",
+      "default_emotion": "calm",
+      "gain_db": 0.0
+    },
+    "protagonist": {
+      "description": "男主角/核心对话（同源声线偏张力与情绪起伏）",
+      "voice_ref": "T:\\audio-tts-bench\\refs\\ref_emo_expressive.wav",
+      "default_emotion": "mock",
+      "gain_db": 0.5
+    },
+    "elder_villain": {
+      "description": "老者/反派/低沉压迫角色（厚重低沉声线）",
+      "voice_ref": "T:\\audio-tts-bench\\refs\\ref_deep_ominous.wav",
+      "default_emotion": "ominous",
+      "gain_db": -0.4
+    },
+    "whisper_inner": {
+      "description": "内心独白/低语角色（贴耳轻声，温暖柔化高频）",
+      "voice_ref": "T:\\audio-tts-bench\\refs\\ref_emo_low.wav",
+      "default_emotion": "low",
+      "gain_db": -2.0,
+      "inner_monologue": true
+    },
+    "dramatic_male": {
+      "description": "激昂冲突/战场呐喊/情绪爆发角色",
+      "voice_ref": "T:\\audio-tts-bench\\refs\\ref_dramatic_peak.wav",
+      "default_emotion": "tense",
+      "gain_db": 1.2
+    },
+    "female_lead": {
+      "description": "女性配角/活泼女主（清亮元气女声）",
+      "voice_ref": "T:\\audio-tts-bench\\refs\\Meilin_zh-energetic_F_1.wav",
+      "default_emotion": "bright",
+      "gain_db": 0.0
+    }
+  },
+  "emotions": {
+    "calm": {
+      "vector": "0,0,0,0,0,0,0,1",
+      "alpha": 0.0,
+      "duration_scale": 1.0,
+      "temperature": 0.78,
+      "gain_db": -0.5
+    },
+    "low": {
+      "vector": "0,0,0.15,0,0.1,0.35,0,0.4",
+      "alpha": 0.25,
+      "duration_scale": 1.0,
+      "temperature": 0.78,
+      "gain_db": -1.8
+    },
+    "ominous": {
+      "vector": "0,0.15,0,0.1,0.35,0.4,0,0",
+      "alpha": 0.30,
+      "duration_scale": 1.0,
+      "temperature": 0.78,
+      "gain_db": -0.8
+    },
+    "mock": {
+      "vector": "0.25,0.1,0,0,0.4,0,0.15,0.1",
+      "alpha": 0.35,
+      "duration_scale": 1.0,
+      "temperature": 0.82,
+      "gain_db": 0.4
+    },
+    "tense": {
+      "vector": "0,0.4,0,0.2,0,0,0.4,0",
+      "alpha": 0.40,
+      "duration_scale": 1.0,
+      "temperature": 0.82,
+      "gain_db": 1.6
+    },
+    "angry": {
+      "vector": "0,0.75,0,0,0.15,0,0.1,0",
+      "alpha": 0.42,
+      "duration_scale": 1.0,
+      "temperature": 0.82,
+      "gain_db": 1.8
+    },
+    "sad": {
+      "vector": "0,0,0.65,0,0,0.35,0,0",
+      "alpha": 0.35,
+      "duration_scale": 1.0,
+      "temperature": 0.78,
+      "gain_db": -1.2
+    },
+    "surprised": {
+      "vector": "0.1,0.1,0,0.15,0,0,0.65,0",
+      "alpha": 0.38,
+      "duration_scale": 1.0,
+      "temperature": 0.82,
+      "gain_db": 1.0
+    },
+    "bright": {
+      "vector": "0.5,0,0,0,0,0,0.1,0.4",
+      "alpha": 0.25,
+      "duration_scale": 1.0,
+      "temperature": 0.80,
+      "gain_db": 0.2
+    }
+  }
+}
