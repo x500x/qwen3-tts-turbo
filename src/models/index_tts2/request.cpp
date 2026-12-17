@@ -183,6 +183,18 @@ IndexTTS2Request parse_index_tts2_request(const runtime::TaskRequest & request) 
     if (const auto value = runtime::parse_finite_float_option(request.options, {"duration_scale", "duration_factor"})) {
         out.generation.duration_factor = *value;
     }
+    if (const auto value = runtime::parse_int_option(request.options, {"diffusion_steps", "cfm_steps"})) {
+        if (*value <= 0 || *value > 50) {
+            throw std::runtime_error("IndexTTS2 diffusion_steps must be between 1 and 50");
+        }
+        out.generation.diffusion_steps = *value;
+    }
+    if (const auto value = runtime::parse_finite_float_option(request.options, {"cfg_rate", "inference_cfg_rate"})) {
+        if (*value < 0.0F || *value > 3.0F) {
+            throw std::runtime_error("IndexTTS2 cfg_rate must be in [0, 3]");
+        }
+        out.generation.cfg_rate = *value;
+    }
     if (const auto value = runtime::parse_u32_option(request.options, {"seed"})) {
         out.generation.seed = *value;
     } else {

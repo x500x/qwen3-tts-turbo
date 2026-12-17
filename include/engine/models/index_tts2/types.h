@@ -148,6 +148,8 @@ struct IndexTTS2GenerationOptions {
     // (matches official IndexTTS2.5 duration_factor): >1 slower, <1 faster.
     float duration_factor = 1.0F;
     bool trim_tail_noise = false;
+    int diffusion_steps = 25;
+    float cfg_rate = 0.7F;
 };
 
 struct IndexTTS2Request {

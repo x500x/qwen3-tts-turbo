@@ -309,6 +309,8 @@ IndexTTS2Session::IndexTTS2Session(
             key != "index_tts2.speaker_cache_slots" &&
             key != "index_tts2.emotion_cache_slots" &&
             key != "index_tts2.emotion_text_cache_slots" &&
+            key != "index_tts2.s2mel_backend" &&
+            key != "index_tts2.vocoder_backend" &&
             key != "index_tts2.gpt.cuda_sampling_policy" &&
             key != "index_tts2.s2mel.cuda_sampling_policy") {
             throw std::runtime_error("unknown IndexTTS2 session option: " + key);
@@ -344,16 +346,42 @@ IndexTTS2Session::IndexTTS2Session(
         weight_context_bytes_,
         matmul_weight_storage_type_,
         conv_weight_storage_type_);
+
+    auto parse_backend_override = [](const std::string & name) -> engine::core::BackendType {
+        if (name == "cpu") return engine::core::BackendType::Cpu;
+        if (name == "vulkan") return engine::core::BackendType::Vulkan;
+        if (name == "cuda") return engine::core::BackendType::Cuda;
+        if (name == "hip" || name == "rocm") return engine::core::BackendType::Hip;
+        if (name == "metal") return engine::core::BackendType::Metal;
+        throw std::runtime_error("unsupported IndexTTS2 backend override: " + name);
+    };
+
+    if (const auto it = options.options.find("index_tts2.s2mel_backend"); it != options.options.end() && !it->second.empty()) {
+        auto s2mel_cfg = options.backend;
+        s2mel_cfg.type = parse_backend_override(it->second);
+        s2mel_cfg.impl.clear();
+        if (s2mel_cfg.type != execution_context().backend_type()) {
+            s2mel_context_ = std::make_unique<core::ExecutionContext>(s2mel_cfg);
+        }
+    }
+    auto & s2mel_ctx = s2mel_context_ ? *s2mel_context_ : execution_context();
+
     s2mel_ = std::make_unique<IndexTTS2S2MelRuntime>(
         assets_,
-        execution_context(),
+        s2mel_ctx,
         s2mel_graph_arena_bytes_,
         weight_context_bytes_,
         matmul_weight_storage_type_,
         conv_weight_storage_type_);
+
+    auto vocoder_cfg = options.backend;
+    if (const auto it = options.options.find("index_tts2.vocoder_backend"); it != options.options.end() && !it->second.empty()) {
+        vocoder_cfg.type = parse_backend_override(it->second);
+        vocoder_cfg.impl.clear();
+    }
     vocoder_ = std::make_unique<IndexTTS2BigVganVocoder>(
         assets_,
-        options.backend,
+        vocoder_cfg,
         conv_weight_storage_type_);
     int64_t matrix_rows = 0;
     for (const int64_t count : assets_->config.emo_num) {
@@ -767,15 +795,15 @@ runtime::AudioBuffer IndexTTS2Session::synthesize_segment(
         gpt_->release_generation_graphs();
         s2mel_->release_pre_cfm_graphs();
     }
-    s2mel_->prepare_cfm(total_frames, kInferenceCfgRate > 0.0F);
+    s2mel_->prepare_cfm(total_frames, options.cfg_rate > 0.0F);
     auto mel = s2mel_->infer_mel(
         condition,
         total_frames,
         speaker.reference_mel.values,
         speaker.reference_mel.frames,
         speaker.style.values,
-        kDiffusionSteps,
-        kInferenceCfgRate,
+        options.diffusion_steps,
+        options.cfg_rate,
         segment_seed,
         generated.rng_offset_blocks);
     debug::timing_log_scalar("index_tts2.s2mel.total_ms", engine::debug::elapsed_ms(s2mel_start));

@@ -106,6 +106,7 @@ private:
     bool mem_saver_ = false;
 
     IndexTTS2TextTokenizer tokenizer_;
+    std::unique_ptr<core::ExecutionContext> s2mel_context_;
     std::unique_ptr<IndexTTS2Wav2Vec2BertRuntime> semantic_encoder_;
     std::unique_ptr<IndexTTS2SemanticCodecRuntime> semantic_codec_;
     std::unique_ptr<IndexTTS2CampplusStyleEncoder> style_encoder_;
