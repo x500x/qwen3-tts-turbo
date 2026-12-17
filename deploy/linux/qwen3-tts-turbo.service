@@ -1,0 +1,19 @@
+[Unit]
+Description=Qwen3-TTS Turbo Server (AVX-512 VNNI)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/qwen3-tts-turbo
+Environment=QWEN3_TTS_DIR=/opt/qwen3-tts-turbo
+Environment=QWEN3_TTS_HOST=127.0.0.1
+Environment=QWEN3_TTS_PORT=8099
+Environment=QWEN3_TTS_THREADS=4
+ExecStart=/opt/qwen3-tts-turbo/start_linux_server.sh
+Restart=on-failure
+RestartSec=5
+MemoryHigh=3G
+MemoryMax=4G
+
+[Install]
+WantedBy=multi-user.target

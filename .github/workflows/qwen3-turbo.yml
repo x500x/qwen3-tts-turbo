@@ -1,0 +1,134 @@
+name: Build Qwen3-TTS Turbo (Windows AVX-512+Vulkan & Linux AVX-512)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+env:
+  VULKAN_VERSION: '1.4.357.0'
+
+jobs:
+  windows-x64-avx512-vulkan:
+    name: Windows x64 (AVX-512 VNNI + Vulkan Hybrid)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Vulkan SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          curl.exe -o "$env:RUNNER_TEMP\VulkanSDK-Installer.exe" -L "https://sdk.lunarg.com/sdk/download/${env:VULKAN_VERSION}/windows/vulkansdk-windows-X64-${env:VULKAN_VERSION}.exe"
+          & "$env:RUNNER_TEMP\VulkanSDK-Installer.exe" --accept-licenses --default-answer --confirm-command install
+          Add-Content $env:GITHUB_ENV "VULKAN_SDK=C:\VulkanSDK\${env:VULKAN_VERSION}"
+          Add-Content $env:GITHUB_PATH "C:\VulkanSDK\${env:VULKAN_VERSION}\bin"
+
+      - name: Configure & Build (qwen3_tts only, AVX-512 VNNI + Vulkan)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -property installationPath
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+
+          cmake -S . -B build-win-turbo -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DAUDIOCPP_MODEL_SET=custom `
+            -DAUDIOCPP_MODELS=qwen3_tts `
+            -DAUDIOCPP_DEPLOYMENT_BUILD=ON `
+            -DENGINE_ENABLE_CUDA=OFF `
+            -DENGINE_ENABLE_VULKAN=ON `
+            -DENGINE_ENABLE_OPENMP=ON `
+            -DENGINE_ENABLE_LLAMAFILE=ON `
+            -DENGINE_ENABLE_NATIVE_CPU=OFF `
+            -DGGML_NATIVE=OFF `
+            -DGGML_AVX2=ON `
+            -DGGML_FMA=ON `
+            -DGGML_F16C=ON `
+            -DGGML_AVX512=ON `
+            -DGGML_AVX512_VBMI=ON `
+            -DGGML_AVX512_VNNI=ON
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          cmake --build build-win-turbo --parallel $env:NUMBER_OF_PROCESSORS --target audiocpp_cli audiocpp_server
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Stage Windows Bundle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = "dist-win-turbo"
+          New-Item -ItemType Directory -Force -Path "$out\model_specs" | Out-Null
+          Copy-Item "build-win-turbo\bin\audiocpp_cli.exe", "build-win-turbo\bin\audiocpp_server.exe" "$out\"
+          Copy-Item "build-win-turbo\bin\*.dll" "$out\" -ErrorAction SilentlyContinue
+          Copy-Item "model_specs\qwen3_tts.json" "$out\model_specs\"
+          Copy-Item "LICENSE" "$out\"
+          Copy-Item "deploy\windows\*" "$out\" -ErrorAction SilentlyContinue
+
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -property installationPath
+          $redist = Get-ChildItem "$vs\VC\Redist\MSVC" -Directory |
+            Sort-Object { try { [version]$_.Name } catch { [version]'0.0' } } -Descending |
+            Select-Object -First 1
+          foreach ($sub in 'x64\Microsoft.VC143.CRT', 'x64\Microsoft.VC143.OPENMP') {
+            $dir = Join-Path $redist.FullName $sub
+            if (Test-Path $dir) {
+              Get-ChildItem "$dir\*.dll" | Where-Object {
+                $_.Name -match '^(vcruntime140|msvcp140|vcomp140)'
+              } | Copy-Item -Destination "$out\" -ErrorAction SilentlyContinue
+            }
+          }
+          Compress-Archive -Path "$out\*" -DestinationPath "qwen3-tts-turbo-windows-x64-avx512-vulkan.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qwen3-tts-turbo-windows-x64-avx512-vulkan
+          path: qwen3-tts-turbo-windows-x64-avx512-vulkan.zip
+
+  linux-x64-avx512:
+    name: Linux x64 (AVX-512 VNNI)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build
+
+      - name: Configure & Build (qwen3_tts only, AVX-512 VNNI)
+        run: |
+          cmake -S . -B build-linux-turbo -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DAUDIOCPP_MODEL_SET=custom \
+            -DAUDIOCPP_MODELS=qwen3_tts \
+            -DAUDIOCPP_DEPLOYMENT_BUILD=ON \
+            -DENGINE_ENABLE_CUDA=OFF \
+            -DENGINE_ENABLE_VULKAN=OFF \
+            -DENGINE_ENABLE_OPENMP=ON \
+            -DENGINE_ENABLE_LLAMAFILE=ON \
+            -DENGINE_ENABLE_NATIVE_CPU=OFF \
+            -DGGML_NATIVE=OFF \
+            -DGGML_AVX2=ON \
+            -DGGML_FMA=ON \
+            -DGGML_F16C=ON \
+            -DGGML_AVX512=ON \
+            -DGGML_AVX512_VNNI=ON \
+            -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc"
+          cmake --build build-linux-turbo -j "$(nproc)" --target audiocpp_cli audiocpp_server
+
+      - name: Stage Linux Bundle
+        run: |
+          mkdir -p dist-linux-turbo/model_specs
+          cp build-linux-turbo/bin/audiocpp_cli build-linux-turbo/bin/audiocpp_server dist-linux-turbo/
+          cp model_specs/qwen3_tts.json dist-linux-turbo/model_specs/
+          cp LICENSE dist-linux-turbo/
+          cp deploy/linux/qwen3-tts-turbo.service deploy/linux/start_linux_server.sh deploy/linux/API.md dist-linux-turbo/
+          chmod +x dist-linux-turbo/audiocpp_cli dist-linux-turbo/audiocpp_server dist-linux-turbo/*.sh
+          tar -czf qwen3-tts-turbo-linux-x64-avx512.tar.gz -C dist-linux-turbo .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qwen3-tts-turbo-linux-x64-avx512
+          path: qwen3-tts-turbo-linux-x64-avx512.tar.gz

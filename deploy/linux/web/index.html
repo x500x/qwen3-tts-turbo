@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f7fb">
+<title>语音克隆 · Qwen3-TTS Turbo</title>
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --bg-elev: #ffffff;
+    --bg-subtle: #f1f4f9;
+    --bg-hover: #e9eef7;
+    --fg: #111827;
+    --fg-2: #374151;
+    --muted: #6b7280;
+    --line: #e5e9f2;
+    --line-strong: #d1d8e6;
+    --accent: #3b6ef0;
+    --accent-hover: #2c5be0;
+    --accent-soft: rgba(59, 110, 240, 0.10);
+    --accent-ring: rgba(59, 110, 240, 0.22);
+    --ok: #129a63;
+    --ok-soft: rgba(18, 154, 99, 0.11);
+    --warn: #d97706;
+    --warn-soft: rgba(217, 119, 6, 0.12);
+    --err: #dc3545;
+    --err-soft: rgba(220, 53, 69, 0.10);
+    --radius: 14px;
+    --radius-sm: 9px;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow: 0 2px 6px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.06);
+    --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+            "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  [data-theme="dark"] {
+    --bg: #0d1117;
+    --bg-elev: #161b22;
+    --bg-subtle: #1f2631;
+    --bg-hover: #283140;
+    --fg: #f0f4f8;
+    --fg-2: #cbd5e1;
+    --muted: #8b98a9;
+    --line: #262f3d;
+    --line-strong: #374357;
+    --accent: #5b8af7;
+    --accent-hover: #709bff;
+    --accent-soft: rgba(91, 138, 247, 0.15);
+    --accent-ring: rgba(91, 138, 247, 0.30);
+    --ok: #22c58b;
+    --ok-soft: rgba(34, 197, 139, 0.14);
+    --warn: #f59e0b;
+    --warn-soft: rgba(245, 158, 11, 0.15);
+    --err: #f87171;
+    --err-soft: rgba(248, 113, 113, 0.14);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --shadow: 0 4px 20px rgba(0, 0, 0, 0.32);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { color-scheme: light; }
+  html[data-theme="dark"] { color-scheme: dark; }
+  body {
+    font: 14.5px/1.6 var(--font);
+    color: var(--fg);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100dvh;
+    transition: background .2s, color .2s;
+  }
+  .hidden { display: none !important; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: saturate(160%) blur(12px);
+    background: color-mix(in srgb, var(--bg-elev) 86%, transparent);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-inner {
+    max-width: 1060px; margin: 0 auto; padding: 12px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: -.01em; }
+  .brand-badge {
+    width: 30px; height: 30px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--accent), #6b46f5);
+    color: #fff; display: grid; place-items: center; font-size: 14px; font-weight: 700;
+    box-shadow: 0 3px 10px var(--accent-ring);
+  }
+  .brand-sub { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+  .nav-tabs {
+    display: inline-flex; background: var(--bg-subtle); padding: 3px; border-radius: 10px;
+    border: 1px solid var(--line); gap: 2px;
+  }
+  .nav-tab {
+    border: 0; background: transparent; color: var(--fg-2); font: 600 13.5px/1 var(--font);
+    padding: 8px 14px; border-radius: 7px; cursor: pointer; transition: all .15s;
+  }
+  .nav-tab.active { background: var(--bg-elev); color: var(--accent); box-shadow: var(--shadow-sm); }
+  .nav-tab:hover:not(.active) { color: var(--fg); }
+
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+    border-radius: 999px; font-size: 12.5px; font-weight: 500;
+    background: var(--bg-subtle); border: 1px solid var(--line); color: var(--fg-2);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+  .dot.err { background: var(--err); box-shadow: 0 0 0 3px var(--err-soft); }
+  .icon-btn {
+    border: 1px solid var(--line); background: var(--bg-elev); color: var(--fg-2);
+    border-radius: 9px; padding: 6px 10px; font: 500 13px/1.2 var(--font); cursor: pointer;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+    transition: background .15s, border-color .15s;
+  }
+  .icon-btn:hover { background: var(--bg-hover); border-color: var(--line-strong); color: var(--fg); }
+
+  .container { max-width: 1060px; margin: 0 auto; padding: 22px 20px 56px; }
+  .grid { display: grid; grid-template-columns: 1.35fr 0.95fr; gap: 18px; align-items: start; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 20px; box-shadow: var(--shadow);
+  }
+  .card + .card { margin-top: 16px; }
+  .card-title {
+    font-size: 15px; font-weight: 700; margin-bottom: 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .hint { font-size: 12.5px; color: var(--muted); font-weight: 400; }
+
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--fg-2); margin-bottom: 6px; }
+  textarea, input[type="text"], input[type="number"], select {
+    width: 100%; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+    background: var(--bg); color: var(--fg); font: 14.5px/1.6 var(--font);
+    padding: 10px 12px; outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  textarea:focus, input:focus, select:focus {
+    border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring);
+  }
+  textarea { resize: vertical; min-height: 140px; }
+
+  .sample-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip {
+    border: 1px solid var(--line); background: var(--bg-subtle); color: var(--fg-2);
+    border-radius: 999px; padding: 4px 10px; font-size: 12.5px; cursor: pointer;
+    transition: all .15s;
+  }
+  .chip:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+  .seg {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+    background: var(--bg-subtle); padding: 4px; border-radius: 10px; border: 1px solid var(--line);
+    margin-bottom: 14px;
+  }
+  .seg button {
+    border: 0; background: transparent; color: var(--fg-2); padding: 8px 10px;
+    border-radius: 7px; font: 600 13px/1 var(--font); cursor: pointer; transition: all .15s;
+  }
+  .seg button.active { background: var(--bg-elev); color: var(--accent); box-shadow: var(--shadow-sm); }
+
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  .row > .shrink { flex: 0 0 auto; }
+
+  .dropzone {
+    border: 1.5px dashed var(--line-strong); border-radius: var(--radius-sm);
+    background: var(--bg-subtle); padding: 16px; text-align: center; cursor: pointer;
+    transition: all .15s;
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--accent); background: var(--accent-soft); }
+  .dropzone p { font-size: 13px; color: var(--fg-2); }
+  .dropzone .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .btn {
+    border: 0; border-radius: var(--radius-sm); padding: 10px 16px;
+    font: 600 14px/1.2 var(--font); cursor: pointer; display: inline-flex;
+    align-items: center; justify-content: center; gap: 8px; transition: all .15s;
+  }
+  .btn-primary {
+    background: var(--accent); color: #fff; box-shadow: 0 4px 14px var(--accent-ring);
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); }
+  .btn-primary:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+  .btn-ghost {
+    background: var(--bg-subtle); color: var(--fg-2); border: 1px solid var(--line);
+  }
+  .btn-ghost:hover:not(:disabled) { background: var(--bg-hover); color: var(--fg); }
+  .btn-danger { background: var(--err-soft); color: var(--err); border: 1px solid color-mix(in srgb, var(--err) 30%, transparent); }
+
+  .params-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  details.adv { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+  details.adv summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--fg-2); user-select: none; }
+
+  .metrics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .metric {
+    background: var(--bg-subtle); border: 1px solid var(--line); border-radius: 8px;
+    padding: 5px 10px; font-size: 12.5px; color: var(--fg-2); font-family: var(--mono);
+  }
+  .metric strong { color: var(--fg); }
+
+  .alert {
+    padding: 10px 12px; border-radius: var(--radius-sm); font-size: 13px; margin-top: 12px;
+    border: 1px solid transparent;
+  }
+  .alert-err { background: var(--err-soft); color: var(--err); border-color: color-mix(in srgb, var(--err) 25%, transparent); }
+  .alert-ok { background: var(--ok-soft); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 25%, transparent); }
+
+  audio { width: 100%; margin-top: 10px; border-radius: 8px; }
+
+  .history-item {
+    border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px;
+    background: var(--bg-subtle); margin-top: 10px;
+  }
+  .history-meta {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--muted); margin-bottom: 6px;
+  }
+  .history-text {
+    font-size: 13.5px; color: var(--fg); overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  }
+
+  .doc-section + .doc-section { margin-top: 22px; }
+  .doc-h2 { font-size: 17px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .doc-h3 { font-size: 14.5px; font-weight: 700; margin: 16px 0 8px; color: var(--fg); }
+  .method {
+    display: inline-block; font: 700 11.5px/1 var(--mono); padding: 4px 7px; border-radius: 6px;
+    letter-spacing: .02em;
+  }
+  .m-get { background: var(--ok-soft); color: var(--ok); }
+  .m-post { background: var(--accent-soft); color: var(--accent); }
+  .endpoint-path { font: 600 13.5px/1.4 var(--mono); color: var(--fg); }
+  .code-wrap { position: relative; margin: 10px 0 14px; }
+  pre {
+    background: #0f172a; color: #e2e8f0; border-radius: var(--radius-sm);
+    padding: 14px 16px; overflow-x: auto; font: 12.8px/1.6 var(--mono);
+    border: 1px solid #1e293b;
+  }
+  .copy-btn {
+    position: absolute; top: 8px; right: 8px;
+    border: 1px solid rgba(255,255,255,.16); background: rgba(30,41,59,.85); color: #e2e8f0;
+    border-radius: 6px; padding: 4px 9px; font: 500 12px/1.2 var(--font); cursor: pointer;
+  }
+  .copy-btn:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 13.2px; }
+  th, td {
+    text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top;
+  }
+  th { font-weight: 600; color: var(--fg-2); background: var(--bg-subtle); }
+  code.inline {
+    font: 12.5px/1.4 var(--mono); background: var(--bg-subtle); padding: 2px 5px;
+    border-radius: 5px; border: 1px solid var(--line); color: var(--accent);
+  }
+  .spinner {
+    width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.35);
+    border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-badge">Q3</span>
+      <span>Qwen3-TTS Turbo</span>
+    </div>
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-tab="studio" role="tab">语音克隆工作台</button>
+      <button class="nav-tab" data-tab="docs" role="tab">API 文档</button>
+    </nav>
+    <div class="top-actions">
+      <span class="status-pill" id="healthPill"><span class="dot" id="healthDot"></span><span id="healthText">检测服务中…</span></span>
+      <a class="icon-btn" href="/asr/">ASR 识别</a>
+      <button class="icon-btn" id="themeBtn" type="button" title="切换浅色/深色主题">浅/深</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <section id="tab-studio">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <div class="card-title">
+            <span>合成文本</span>
+            <span class="hint" id="charCount">0 字 · Ctrl+Enter 合成</span>
+          </div>
+          <textarea id="inputText" placeholder="请输入要合成的中文或英文文本，例如：你好，欢迎使用千问语音极速克隆服务。">你好，欢迎使用千问语音极速克隆服务，支持高保真中文语音合成与零样本音色克隆。</textarea>
+          <div class="sample-chips">
+            <button class="chip" type="button" data-sample="你好，欢迎使用千问语音极速克隆服务，支持高保真中文语音合成与零样本音色克隆。">欢迎语</button>
+            <button class="chip" type="button" data-sample="今天北京晴转多云，气温十二到二十二度，微风拂面，非常适合出门散步。">天气播报</button>
+            <button class="chip" type="button" data-sample="各位听众朋友大家好，欢迎收听本期的科技早报，今天我们一起聊聊端侧语音大模型。">播客开场</button>
+            <button class="chip" type="button" data-sample="Hello, welcome to Qwen3-TTS Turbo with AVX-512 VNNI acceleration.">英文示例</button>
+          </div>
+
+          <div style="margin-top: 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <button class="btn btn-primary" id="synthBtn" type="button" style="flex: 1; min-width: 180px;">
+              <span id="synthLabel">开始合成</span>
+            </button>
+            <button class="btn btn-ghost" id="clearTextBtn" type="button">清空文本</button>
+          </div>
+          <div id="synthError" class="alert alert-err hidden"></div>
+        </div>
+
+        <div class="card" id="resultCard">
+          <div class="card-title">
+            <span>合成结果</span>
+            <a id="downloadLink" class="icon-btn hidden" download="qwen3_tts.wav">下载 WAV</a>
+          </div>
+          <div id="resultEmpty" class="hint">点击“开始合成”后，生成的 24kHz 高保真音频将在此处播放。</div>
+          <div id="resultBody" class="hidden">
+            <audio id="resultAudio" controls preload="metadata"></audio>
+            <div class="metrics" id="resultMetrics"></div>
+          </div>
+        </div>
+
+        <div class="card hidden" id="historyCard">
+          <div class="card-title">
+            <span>本次会话历史</span>
+            <button class="icon-btn" id="clearHistoryBtn" type="button">清空</button>
+          </div>
+          <div id="historyList"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="card-title">
+            <span>参考音色</span>
+            <span class="hint">Q8_0 无损克隆</span>
+          </div>
+          <div class="seg" id="voiceSourceSeg">
+            <button type="button" class="active" data-src="library">内置音色库</button>
+            <button type="button" data-src="custom">自定义音频 / 录音</button>
+          </div>
+
+          <div id="panelLibrary">
+            <label for="voiceSelect">选择服务器音色</label>
+            <div class="row">
+              <select id="voiceSelect"></select>
+              <button class="btn btn-ghost shrink" id="previewVoiceBtn" type="button">试听</button>
+            </div>
+            <audio id="previewAudio" class="hidden" controls></audio>
+          </div>
+
+          <div id="panelCustom" class="hidden">
+            <div class="dropzone" id="dropzone">
+              <p>点击选择或拖拽参考音频到此区域</p>
+              <p class="sub">支持 WAV / MP3 / M4A / OGG / WebM，建议 3~15 秒清晰人声（自动转 24kHz 单声道 WAV，上限 5 MiB）</p>
+              <input id="refFileInput" type="file" accept="audio/*" class="hidden">
+            </div>
+            <div class="row" style="margin-top: 10px;">
+              <button class="btn btn-ghost" id="recordBtn" type="button">开始麦克风录音</button>
+              <button class="btn btn-danger shrink hidden" id="clearRefBtn" type="button">移除音频</button>
+            </div>
+            <div id="customRefInfo" class="alert alert-ok hidden"></div>
+            <audio id="customRefAudio" class="hidden" controls></audio>
+          </div>
+
+          <div style="margin-top: 14px;">
+            <label for="refText">参考音频对应文本 <span class="hint">（可选：留空走 X-Vector 快速克隆；填写启用 ICL 韵律克隆）</span></label>
+            <input type="text" id="refText" placeholder="若填写与参考音频一致的字幕，语调停顿会更自然">
+          </div>
+
+          <details class="adv">
+            <summary>高级推理参数</summary>
+            <div class="params-grid">
+              <div>
+                <label for="langSelect">语言 (language)</label>
+                <select id="langSelect">
+                  <option value="Chinese" selected>Chinese (中文)</option>
+                  <option value="English">English (英文)</option>
+                  <option value="Japanese">Japanese (日语)</option>
+                  <option value="Korean">Korean (韩语)</option>
+                  <option value="auto">auto (自动检测)</option>
+                </select>
+              </div>
+              <div>
+                <label for="seedInput">随机种子 (seed)</label>
+                <input type="number" id="seedInput" value="-1" step="1">
+              </div>
+              <div>
+                <label for="tempInput">Temperature</label>
+                <input type="number" id="tempInput" value="0.9" min="0.05" max="2.0" step="0.05">
+              </div>
+              <div>
+                <label for="topKInput">Top-K</label>
+                <input type="number" id="topKInput" value="50" min="1" max="200" step="1">
+              </div>
+              <div>
+                <label for="topPInput">Top-P</label>
+                <input type="number" id="topPInput" value="1.0" min="0.05" max="1.0" step="0.05">
+              </div>
+              <div>
+                <label for="repInput">Repetition Penalty</label>
+                <input type="number" id="repInput" value="1.05" min="1.0" max="2.0" step="0.01">
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-docs" class="hidden">
+    <div class="card">
+      <div class="doc-section">
+        <div class="doc-h2">接口概览</div>
+        <p>本服务基于 <strong>Qwen3-TTS Turbo</strong>（<code class="inline">qwen3-tts-12hz-0.6b-base-q8_0.gguf</code>，AVX-512 VNNI 加速），提供 OpenAI 兼容的语音合成与零样本音色克隆 HTTP API。</p>
+        <table>
+          <thead><tr><th>项目</th><th>值</th></tr></thead>
+          <tbody>
+            <tr><td>Base URL</td><td><code class="inline">http://127.0.0.1:8099</code></td></tr>
+            <tr><td>模型 ID</td><td><code class="inline">qwen3-tts</code></td></tr>
+            <tr><td>输出音频规格</td><td>24000 Hz · 单声道 · 16-bit PCM WAV</td></tr>
+            <tr><td>鉴权</td><td>当前无需 API Key（OpenAI SDK 可传任意占位字符串）</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="doc-section">
+        <div class="doc-h2">端点列表</div>
+        <table>
+          <thead><tr><th>方法与路径</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><span class="method m-get">GET</span> <span class="endpoint-path">/health</span></td><td>健康检查，返回运行状态、后端类型与构建版本。</td></tr>
+            <tr><td><span class="method m-get">GET</span> <span class="endpoint-path">/v1/models</span></td><td>列出已加载模型及状态；加 <code class="inline">?include_params=true</code> 可查询全部可调参数。</td></tr>
+            <tr><td><span class="method m-get">GET</span> <span class="endpoint-path">/v1/audio/voices</span></td><td>返回服务器内置参考音色名称列表（不含 <code class="inline">.wav</code> 后缀）。</td></tr>
+            <tr><td><span class="method m-get">GET</span> <span class="endpoint-path">/v1/ui/voice-preview?voice=&lt;name&gt;</span></td><td>获取内置参考音色的原始 WAV 音频（支持试听）。</td></tr>
+            <tr><td><span class="method m-post">POST</span> <span class="endpoint-path">/v1/audio/speech</span></td><td>核心语音合成与音色克隆接口，默认直接返回 <code class="inline">audio/wav</code> 二进制流。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="doc-section">
+        <div class="doc-h2"><span class="method m-post">POST</span> <span class="endpoint-path">/v1/audio/speech</span></div>
+        <p>请求体为 <code class="inline">application/json</code>。必须通过 <code class="inline">voice</code> 或 <code class="inline">voice_ref</code> 指定参考音色。</p>
+        <table>
+          <thead><tr><th>字段</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code class="inline">model</code></td><td>string</td><td>是</td><td>固定填 <code class="inline">"qwen3-tts"</code>。</td></tr>
+            <tr><td><code class="inline">input</code></td><td>string</td><td>是</td><td>要合成的文本内容。</td></tr>
+            <tr><td><code class="inline">voice</code></td><td>string</td><td>二选一</td><td>内置音色库名称，如 <code class="inline">"Meilin_zh-energetic_F_1"</code>（通过 <code class="inline">GET /v1/audio/voices</code> 查询）。</td></tr>
+            <tr><td><code class="inline">voice_ref</code></td><td>object</td><td>二选一</td><td>自定义内联参考音频：<code class="inline">{"type":"base64","data":"&lt;WAV_BASE64&gt;"}</code>（支持 <code class="inline">data:audio/wav;base64,...</code>，解码后上限 5 MiB）。</td></tr>
+            <tr><td><code class="inline">reference_text</code></td><td>string</td><td>否</td><td>参考音频对应文本。提供时配合 <code class="inline">options.x_vector_only_mode: false</code> 可启用 ICL 韵律克隆。</td></tr>
+            <tr><td><code class="inline">language</code></td><td>string</td><td>否</td><td>目标语言：<code class="inline">Chinese</code> / <code class="inline">English</code> / <code class="inline">Japanese</code> / <code class="inline">Korean</code> / <code class="inline">auto</code>（服务端默认 <code class="inline">Chinese</code>）。</td></tr>
+            <tr><td><code class="inline">response_format</code></td><td>string</td><td>否</td><td>默认 <code class="inline">"wav"</code>（返回 <code class="inline">audio/wav</code>）；设为 <code class="inline">"json"</code> 或 <code class="inline">"b64_json"</code> 时返回 JSON 内嵌 Base64 WAV。</td></tr>
+            <tr><td><code class="inline">temperature</code></td><td>number</td><td>否</td><td>采样温度，默认 <code class="inline">0.9</code>。</td></tr>
+            <tr><td><code class="inline">top_k</code> / <code class="inline">top_p</code></td><td>number</td><td>否</td><td>核采样参数，默认 <code class="inline">50</code> / <code class="inline">1.0</code>。</td></tr>
+            <tr><td><code class="inline">repetition_penalty</code></td><td>number</td><td>否</td><td>重复惩罚，默认 <code class="inline">1.05</code>。</td></tr>
+            <tr><td><code class="inline">seed</code></td><td>int / string</td><td>否</td><td>固定随机种子，<code class="inline">-1</code> 表示每次随机。</td></tr>
+            <tr><td><code class="inline">options</code></td><td>object</td><td>否</td><td>模型扩展选项，如 <code class="inline">{"x_vector_only_mode": false}</code>。</td></tr>
+          </tbody>
+        </table>
+
+        <div class="doc-h3">响应头（HTTP 200 · audio/wav）</div>
+        <table>
+          <thead><tr><th>Header</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code class="inline">X-AudioCPP-Wall-Ms</code></td><td>服务端推理耗时（毫秒）。</td></tr>
+            <tr><td><code class="inline">X-AudioCPP-Audio-Duration-Ms</code></td><td>生成音频时长（毫秒）。</td></tr>
+            <tr><td><code class="inline">X-AudioCPP-RTF</code></td><td>实时率（Wall Time / Audio Duration）。</td></tr>
+          </tbody>
+        </table>
+
+        <div class="doc-h3">1. cURL（内置音色快速克隆）</div>
+        <div class="code-wrap">
+          <button class="copy-btn" type="button">复制</button>
+<pre>curl -X POST http://127.0.0.1:8099/v1/audio/speech \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "qwen3-tts",
+    "input": "你好，欢迎使用千问语音极速克隆服务。",
+    "voice": "Meilin_zh-energetic_F_1",
+    "language": "Chinese",
+    "response_format": "wav"
+  }' \
+  --output output.wav</pre>
+        </div>
+
+        <div class="doc-h3">2. cURL（上传自定义 Base64 WAV 克隆 + ICL 韵律模式）</div>
+        <div class="code-wrap">
+          <button class="copy-btn" type="button">复制</button>
+<pre>REF_B64=$(base64 -w 0 ref.wav)
+curl -X POST http://127.0.0.1:8099/v1/audio/speech \
+  -H "Content-Type: application/json" \
+  -d "{
+    \"model\": \"qwen3-tts\",
+    \"input\": \"这是一段使用自定义参考音频克隆的语音。\",
+    \"voice_ref\": { \"type\": \"base64\", \"data\": \"${REF_B64}\" },
+    \"reference_text\": \"这里填写参考音频对应的原文。\",
+    \"options\": { \"x_vector_only_mode\": false }
+  }" \
+  --output cloned.wav</pre>
+        </div>
+
+        <div class="doc-h3">3. Python（OpenAI SDK 兼容调用）</div>
+        <div class="code-wrap">
+          <button class="copy-btn" type="button">复制</button>
+<pre>from openai import OpenAI
+
+client = OpenAI(base_url="http://127.0.0.1:8099/v1", api_key="not-needed")
+with client.audio.speech.with_streaming_response.create(
+    model="qwen3-tts",
+    voice="Meilin_zh-energetic_F_1",
+    input="你好，这是通过 OpenAI Python SDK 调用的结果。",
+    response_format="wav",
+) as resp:
+    resp.stream_to_file("out.wav")</pre>
+        </div>
+
+        <div class="doc-h3">4. Python（requests + 自定义参考音频）</div>
+        <div class="code-wrap">
+          <button class="copy-btn" type="button">复制</button>
+<pre>import base64, requests
+
+with open("ref.wav", "rb") as f:
+    ref_b64 = base64.b64encode(f.read()).decode("ascii")
+
+r = requests.post(
+    "http://127.0.0.1:8099/v1/audio/speech",
+    json={
+        "model": "qwen3-tts",
+        "input": "你好，欢迎使用千问语音极速克隆服务。",
+        "voice_ref": {"type": "base64", "data": ref_b64},
+        "language": "Chinese",
+    },
+    timeout=120,
+)
+r.raise_for_status()
+with open("out.wav", "wb") as f:
+    f.write(r.content)
+print("RTF:", r.headers.get("X-AudioCPP-RTF"))</pre>
+        </div>
+
+        <div class="doc-h3">常见错误</div>
+        <table>
+          <thead><tr><th>状态码</th><th>常见原因</th></tr></thead>
+          <tbody>
+            <tr><td><code class="inline">400</code></td><td>JSON 格式错误、缺少 <code class="inline">model</code>/<code class="inline">input</code>、参数类型不合法或 Base64 音频超过 5 MiB。</td></tr>
+            <tr><td><code class="inline">500</code></td><td>未传 <code class="inline">voice</code> 或 <code class="inline">voice_ref</code>（提示 <code class="inline">requires voice clone reference audio</code>）或推理异常。</td></tr>
+            <tr><td><code class="inline">503</code></td><td>服务端空闲卸载后重新加载中或当前并发繁忙，稍后重试即可。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const API_BASE = "/api/tts";
+  const $ = (id) => document.getElementById(id);
+
+  const savedTheme = localStorage.getItem("qwen3-tts-theme") ||
+    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  if (savedTheme === "dark") document.documentElement.dataset.theme = "dark";
+  $("themeBtn").onclick = () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("qwen3-tts-theme", next);
+  };
+
+  const tabs = document.querySelectorAll(".nav-tab");
+  function switchTab(name) {
+    tabs.forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+    $("tab-studio").classList.toggle("hidden", name !== "studio");
+    $("tab-docs").classList.toggle("hidden", name !== "docs");
+    if (name === "docs") history.replaceState(null, "", "#api");
+    else if (location.hash === "#api") history.replaceState(null, "", location.pathname);
+  }
+  tabs.forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
+  if (location.hash === "#api") switchTab("docs");
+
+  document.querySelectorAll(".copy-btn").forEach((btn) => {
+    btn.onclick = async () => {
+      const text = btn.nextElementSibling.textContent;
+      await navigator.clipboard.writeText(text);
+      const old = btn.textContent;
+      btn.textContent = "已复制";
+      setTimeout(() => (btn.textContent = old), 1400);
+    };
+  });
+
+  const inputText = $("inputText");
+  const updateCount = () => { $("charCount").textContent = `${inputText.value.trim().length} 字 · Ctrl+Enter 合成`; };
+  inputText.addEventListener("input", updateCount);
+  updateCount();
+  document.querySelectorAll(".chip[data-sample]").forEach((c) => {
+    c.onclick = () => { inputText.value = c.dataset.sample; updateCount(); inputText.focus(); };
+  });
+  $("clearTextBtn").onclick = () => { inputText.value = ""; updateCount(); inputText.focus(); };
+  inputText.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") $("synthBtn").click();
+  });
+
+  async function loadServerInfo() {
+    try {
+      const [hRes, vRes] = await Promise.all([
+        fetch(`${API_BASE}/health`),
+        fetch(`${API_BASE}/v1/audio/voices`)
+      ]);
+      if (!hRes.ok) throw new Error(`HTTP ${hRes.status}`);
+      const h = await hRes.json();
+      $("healthDot").className = "dot ok";
+      $("healthText").textContent = `在线 · ${h.backend || "cpu"} (${h.git || "turbo"})`;
+
+      const vData = vRes.ok ? await vRes.json() : { voices: [] };
+      const voices = Array.isArray(vData.voices) ? vData.voices : [];
+      const sel = $("voiceSelect");
+      sel.innerHTML = "";
+      if (voices.length === 0) {
+        const opt = document.createElement("option");
+        opt.value = ""; opt.textContent = "（暂无内置音色，请切换自定义音频）";
+        sel.appendChild(opt);
+      } else {
+        voices.forEach((v) => {
+          const opt = document.createElement("option");
+          opt.value = v; opt.textContent = v;
+          sel.appendChild(opt);
+        });
+      }
+    } catch {
+      $("healthDot").className = "dot err";
+      $("healthText").textContent = "服务离线";
+    }
+  }
+  loadServerInfo();
+
+  $("previewVoiceBtn").onclick = () => {
+    const v = $("voiceSelect").value;
+    if (!v) return;
+    const a = $("previewAudio");
+    a.src = `${API_BASE}/v1/ui/voice-preview?voice=${encodeURIComponent(v)}`;
+    a.classList.remove("hidden");
+    a.play().catch(() => {});
+  };
+
+  let voiceSource = "library";
+  document.querySelectorAll("#voiceSourceSeg button").forEach((btn) => {
+    btn.onclick = () => {
+      voiceSource = btn.dataset.src;
+      document.querySelectorAll("#voiceSourceSeg button").forEach((b) => b.classList.toggle("active", b === btn));
+      $("panelLibrary").classList.toggle("hidden", voiceSource !== "library");
+      $("panelCustom").classList.toggle("hidden", voiceSource !== "custom");
+    };
+  });
+
+  let customWavBase64 = null;
+  let customBlobUrl = null;
+
+  function encodeWavMono16(samples, sampleRate) {
+    const len = samples.length * 2;
+    const buf = new ArrayBuffer(44 + len);
+    const view = new DataView(buf);
+    const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+    writeStr(0, "RIFF");
+    view.setUint32(4, 36 + len, true);
+    writeStr(8, "WAVE");
+    writeStr(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, "data");
+    view.setUint32(40, len, true);
+    let off = 44;
+    for (let i = 0; i < samples.length; i++, off += 2) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    }
+    return new Uint8Array(buf);
+  }
+
+  function bytesToBase64(bytes) {
+    let bin = "";
+    const step = 0x8000;
+    for (let i = 0; i < bytes.length; i += step) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+    }
+    return btoa(bin);
+  }
+
+  async function processRefAudioBlob(blob, label) {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+    const targetSr = 24000;
+    const offline = new OfflineAudioContext(1, Math.ceil(decoded.duration * targetSr), targetSr);
+    const src = offline.createBufferSource();
+    src.buffer = decoded;
+    src.connect(offline.destination);
+    src.start(0);
+    const rendered = await offline.startRendering();
+    ctx.close();
+
+    const wavBytes = encodeWavMono16(rendered.getChannelData(0), targetSr);
+    if (wavBytes.byteLength > 5 * 1024 * 1024) {
+      throw new Error(`转换后的 WAV 为 ${(wavBytes.byteLength / 1048576).toFixed(2)} MiB，超过 5 MiB 上限，请裁剪至 30 秒以内。`);
+    }
+    customWavBase64 = bytesToBase64(wavBytes);
+    if (customBlobUrl) URL.revokeObjectURL(customBlobUrl);
+    customBlobUrl = URL.createObjectURL(new Blob([wavBytes], { type: "audio/wav" }));
+
+    $("customRefInfo").textContent = `已就绪：${label}（${decoded.duration.toFixed(1)}s · 24kHz WAV · ${(wavBytes.byteLength / 1024).toFixed(0)} KB）`;
+    $("customRefInfo").classList.remove("hidden");
+    $("customRefAudio").src = customBlobUrl;
+    $("customRefAudio").classList.remove("hidden");
+    $("clearRefBtn").classList.remove("hidden");
+  }
+
+  const dropzone = $("dropzone");
+  const fileInput = $("refFileInput");
+  dropzone.onclick = () => fileInput.click();
+  dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add("drag"); };
+  dropzone.ondragleave = () => dropzone.classList.remove("drag");
+  dropzone.ondrop = (e) => {
+    e.preventDefault(); dropzone.classList.remove("drag");
+    const f = e.dataTransfer.files[0];
+    if (f) handleRefFile(f);
+  };
+  fileInput.onchange = () => { if (fileInput.files[0]) handleRefFile(fileInput.files[0]); };
+
+  async function handleRefFile(file) {
+    $("synthError").classList.add("hidden");
+    try {
+      await processRefAudioBlob(file, file.name);
+    } catch (err) {
+      showError(`参考音频解析失败：${err.message}`);
+    }
+  }
+
+  $("clearRefBtn").onclick = () => {
+    customWavBase64 = null;
+    if (customBlobUrl) { URL.revokeObjectURL(customBlobUrl); customBlobUrl = null; }
+    $("customRefInfo").classList.add("hidden");
+    $("customRefAudio").classList.add("hidden");
+    $("clearRefBtn").classList.add("hidden");
+    fileInput.value = "";
+  };
+
+  let mediaRecorder = null;
+  let recChunks = [];
+  $("recordBtn").onclick = async () => {
+    if (mediaRecorder && mediaRecorder.state === "recording") {
+      mediaRecorder.stop();
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recChunks = [];
+      mediaRecorder = new MediaRecorder(stream);
+      mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recChunks.push(e.data); };
+      mediaRecorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        $("recordBtn").textContent = "开始麦克风录音";
+        const blob = new Blob(recChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+        try {
+          await processRefAudioBlob(blob, "麦克风录音");
+        } catch (err) {
+          showError(`录音处理失败：${err.message}`);
+        }
+      };
+      mediaRecorder.start();
+      $("recordBtn").textContent = "停止录音（录制中…）";
+    } catch (err) {
+      showError(`无法访问麦克风：${err.message}`);
+    }
+  };
+
+  function showError(msg) {
+    $("synthError").textContent = msg;
+    $("synthError").classList.remove("hidden");
+  }
+
+  const history = [];
+
+  function renderHistory() {
+    if (history.length === 0) {
+      $("historyCard").classList.add("hidden");
+      return;
+    }
+    $("historyCard").classList.remove("hidden");
+    const list = $("historyList");
+    list.innerHTML = "";
+    history.forEach((item) => {
+      const div = document.createElement("div");
+      div.className = "history-item";
+      div.innerHTML = `
+        <div class="history-meta">
+          <span>${item.time} · ${item.voiceLabel} · ${item.summary}</span>
+          <a class="icon-btn" href="${item.url}" download="${item.filename}">下载</a>
+        </div>
+        <div class="history-text"></div>
+        <audio controls src="${item.url}"></audio>
+      `;
+      div.querySelector(".history-text").textContent = item.text;
+      list.appendChild(div);
+    });
+  }
+
+  $("clearHistoryBtn").onclick = () => {
+    history.forEach((h) => URL.revokeObjectURL(h.url));
+    history.length = 0;
+    renderHistory();
+  };
+
+  $("synthBtn").onclick = async () => {
+    $("synthError").classList.add("hidden");
+    const text = inputText.value.trim();
+    if (!text) return showError("请输入要合成的文本。");
+
+    const payload = {
+      model: "qwen3-tts",
+      input: text,
+      language: $("langSelect").value,
+      response_format: "wav",
+      temperature: Number($("tempInput").value) || 0.9,
+      top_k: Number($("topKInput").value) || 50,
+      top_p: Number($("topPInput").value) || 1.0,
+      repetition_penalty: Number($("repInput").value) || 1.05,
+      seed: Number($("seedInput").value)
+    };
+
+    let voiceLabel = "";
+    if (voiceSource === "library") {
+      const v = $("voiceSelect").value;
+      if (!v) return showError("请选择服务器音色，或切换到“自定义音频 / 录音”。");
+      payload.voice = v;
+      voiceLabel = v;
+    } else {
+      if (!customWavBase64) return showError("请先上传参考音频或录制一段人声。");
+      payload.voice_ref = { type: "base64", data: customWavBase64 };
+      voiceLabel = "自定义音频";
+    }
+
+    const refText = $("refText").value.trim();
+    if (refText) {
+      payload.reference_text = refText;
+      payload.options = { x_vector_only_mode: false };
+    } else {
+      payload.options = { x_vector_only_mode: true };
+    }
+
+    const btn = $("synthBtn");
+    btn.disabled = true;
+    $("synthLabel").innerHTML = '<span class="spinner"></span> 合成中…';
+    const t0 = performance.now();
+
+    try {
+      const res = await fetch(`${API_BASE}/v1/audio/speech`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        let msg = `HTTP ${res.status}`;
+        try {
+          const j = await res.json();
+          if (j.error && j.error.message) msg = j.error.message;
+        } catch {}
+        throw new Error(msg);
+      }
+
+      const blob = await res.blob();
+      const elapsedSec = ((performance.now() - t0) / 1000).toFixed(2);
+      const wallMs = res.headers.get("X-AudioCPP-Wall-Ms");
+      const durMs = res.headers.get("X-AudioCPP-Audio-Duration-Ms");
+      const rtf = res.headers.get("X-AudioCPP-RTF");
+
+      const url = URL.createObjectURL(blob);
+      $("resultEmpty").classList.add("hidden");
+      $("resultBody").classList.remove("hidden");
+      $("resultAudio").src = url;
+      $("resultAudio").play().catch(() => {});
+
+      const ts = new Date().toTimeString().slice(0, 8).replace(/:/g, "");
+      const filename = `qwen3_tts_${ts}.wav`;
+      const dl = $("downloadLink");
+      dl.href = url;
+      dl.download = filename;
+      dl.classList.remove("hidden");
+
+      const metrics = [];
+      if (durMs) metrics.push(`<span class="metric">时长 <strong>${(Number(durMs) / 1000).toFixed(2)}s</strong></span>`);
+      if (wallMs) metrics.push(`<span class="metric">推理 <strong>${(Number(wallMs) / 1000).toFixed(2)}s</strong></span>`);
+      if (rtf) metrics.push(`<span class="metric">RTF <strong>${Number(rtf).toFixed(2)}</strong></span>`);
+      metrics.push(`<span class="metric">端到端 <strong>${elapsedSec}s</strong></span>`);
+      metrics.push(`<span class="metric">大小 <strong>${(blob.size / 1024).toFixed(1)} KB</strong></span>`);
+      $("resultMetrics").innerHTML = metrics.join("");
+
+      history.unshift({
+        time: new Date().toTimeString().slice(0, 8),
+        voiceLabel: refText ? `${voiceLabel} (ICL)` : voiceLabel,
+        summary: durMs ? `${(Number(durMs) / 1000).toFixed(1)}s / ${elapsedSec}s` : `${elapsedSec}s`,
+        text,
+        url,
+        filename
+      });
+      if (history.length > 10) {
+        const removed = history.pop();
+        URL.revokeObjectURL(removed.url);
+      }
+      renderHistory();
+    } catch (err) {
+      showError(`合成失败：${err.message}`);
+    } finally {
+      btn.disabled = false;
+      $("synthLabel").textContent = "开始合成";
+    }
+  };
+})();
+</script>
+</body>
+</html>
