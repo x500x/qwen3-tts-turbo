@@ -1,23 +1,57 @@
 {
   "default_speaker": "narrator",
   "speakers": {
+    "solo_dry_icl": {
+      "description": "纯干声单播说书主声（零背景音、自然呼吸停连，Qwen3-TTS ICL 首选参考）",
+      "voice_ref": "T:\\audio-tts-bench\\refs\\ref_solo_dry_icl.wav",
+      "reference_text": "七十张饼，买的话得七十点筹码，就算砍价，六十点筹码也是少不了的。这样一来，自己的预算就不够了。",
+      "default_emotion": "calm",
+      "gain_db": 0.0
+    },
+    "solo_narrator": {
+      "description": "纯单播松弛说书主声（94Hz 低位胸腔压麦质感，全程统一声场，最贴近真人有声书）",
+      "voice_ref": "T:\\audio-tts-bench\\refs\\ref_solo_relaxed.wav",
+      "reference_text": "不太像是能吃苦的样子。一开始大家都很提防他，妈妈也让他多盯着点这个从外面来的异乡人。",
+      "default_emotion": "calm",
+      "gain_db": 0.0
+    },
     "narrator": {
-      "description": "主讲旁白（沉稳磁性中青年男声，棚录近讲质感）",
+      "description": "主讲旁白/温和中年配角（沉稳磁性中青年男声，棚录近讲质感）",
       "voice_ref": "T:\\audio-tts-bench\\refs\\ref_audiobook_narrator.wav",
       "default_emotion": "calm",
       "gain_db": 0.0
     },
+    "teen_boy": {
+      "description": "少年男主（AISHELL-3 纯真人棚录 SSB0273，松弛口语少年感）",
+      "voice_ref": "T:\\audio-tts-bench\\refs\\ref_teen_boy_ssb0273.wav",
+      "default_emotion": "mock",
+      "gain_db": 0.3
+    },
+    "teen_boy_inner": {
+      "description": "少年男主内心吐槽（同源纯真人 SSB0273 贴耳轻声，柔化高频）",
+      "voice_ref": "T:\\audio-tts-bench\\refs\\ref_teen_boy_ssb0273.wav",
+      "default_emotion": "low",
+      "gain_db": -1.8,
+      "inner_monologue": true
+    },
+    "young_girl": {
+      "description": "十岁小姑娘/萝莉角色（清脆童真小女孩声线）",
+      "voice_ref": "T:\\audio-tts-bench\\refs\\ref_young_girl_xiaoyu.wav",
+      "reference_text": "不管不管，我今天就要吃糖葫芦，还要那种又脆又甜、里面夹着大核桃仁的，你快给我买嘛。",
+      "default_emotion": "bright",
+      "gain_db": 0.2
+    },
     "protagonist": {
-      "description": "男主角/核心对话（同源声线偏张力与情绪起伏）",
+      "description": "成年男主角/核心对话（同源声线偏张力与情绪起伏）",
       "voice_ref": "T:\\audio-tts-bench\\refs\\ref_emo_expressive.wav",
       "default_emotion": "mock",
-      "gain_db": 0.5
+      "gain_db": 0.4
     },
     "elder_villain": {
       "description": "老者/反派/低沉压迫角色（厚重低沉声线）",
       "voice_ref": "T:\\audio-tts-bench\\refs\\ref_deep_ominous.wav",
       "default_emotion": "ominous",
-      "gain_db": -0.4
+      "gain_db": -0.3
     },
     "whisper_inner": {
       "description": "内心独白/低语角色（贴耳轻声，温暖柔化高频）",
@@ -30,7 +64,7 @@
       "description": "激昂冲突/战场呐喊/情绪爆发角色",
       "voice_ref": "T:\\audio-tts-bench\\refs\\ref_dramatic_peak.wav",
       "default_emotion": "tense",
-      "gain_db": 1.2
+      "gain_db": 1.0
     },
     "female_lead": {
       "description": "女性配角/活泼女主（清亮元气女声）",
@@ -44,64 +78,73 @@
       "vector": "0,0,0,0,0,0,0,1",
       "alpha": 0.0,
       "duration_scale": 1.0,
-      "temperature": 0.78,
-      "gain_db": -0.5
+      "temperature": 0.92,
+      "gain_db": -0.4,
+      "tempo": 1.0
     },
     "low": {
       "vector": "0,0,0.15,0,0.1,0.35,0,0.4",
-      "alpha": 0.25,
+      "alpha": 0.0,
       "duration_scale": 1.0,
-      "temperature": 0.78,
-      "gain_db": -1.8
+      "temperature": 0.90,
+      "gain_db": -1.6,
+      "tempo": 1.0
     },
     "ominous": {
       "vector": "0,0.15,0,0.1,0.35,0.4,0,0",
-      "alpha": 0.30,
+      "alpha": 0.10,
       "duration_scale": 1.0,
-      "temperature": 0.78,
-      "gain_db": -0.8
+      "temperature": 0.90,
+      "gain_db": -0.6,
+      "tempo": 1.0
     },
     "mock": {
       "vector": "0.25,0.1,0,0,0.4,0,0.15,0.1",
-      "alpha": 0.35,
+      "alpha": 0.12,
       "duration_scale": 1.0,
-      "temperature": 0.82,
-      "gain_db": 0.4
+      "temperature": 0.94,
+      "gain_db": 0.4,
+      "tempo": 1.0
     },
     "tense": {
       "vector": "0,0.4,0,0.2,0,0,0.4,0",
-      "alpha": 0.40,
+      "alpha": 0.18,
       "duration_scale": 1.0,
-      "temperature": 0.82,
-      "gain_db": 1.6
+      "temperature": 0.92,
+      "gain_db": 1.4,
+      "tempo": 1.0
     },
     "angry": {
       "vector": "0,0.75,0,0,0.15,0,0.1,0",
-      "alpha": 0.42,
+      "alpha": 0.20,
       "duration_scale": 1.0,
-      "temperature": 0.82,
-      "gain_db": 1.8
+      "temperature": 0.94,
+      "gain_db": 1.6,
+      "tempo": 1.0
     },
     "sad": {
       "vector": "0,0,0.65,0,0,0.35,0,0",
-      "alpha": 0.35,
+      "alpha": 0.12,
       "duration_scale": 1.0,
-      "temperature": 0.78,
-      "gain_db": -1.2
+      "temperature": 0.90,
+      "gain_db": -1.0,
+      "tempo": 1.0
     },
     "surprised": {
       "vector": "0.1,0.1,0,0.15,0,0,0.65,0",
-      "alpha": 0.38,
+      "alpha": 0.15,
       "duration_scale": 1.0,
-      "temperature": 0.82,
-      "gain_db": 1.0
+      "temperature": 0.94,
+      "gain_db": 0.9,
+      "tempo": 1.0
     },
     "bright": {
       "vector": "0.5,0,0,0,0,0,0.1,0.4",
-      "alpha": 0.25,
+      "alpha": 0.0,
       "duration_scale": 1.0,
-      "temperature": 0.80,
-      "gain_db": 0.2
+      "temperature": 0.92,
+      "gain_db": 0.2,
+      "tempo": 1.0
     }
   }
 }
